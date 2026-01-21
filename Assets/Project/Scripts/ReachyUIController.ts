@@ -20,19 +20,15 @@ interface SliderConfig {
 
 @component
 export class ReachyUIController extends BaseScriptComponent {
-    @ui.group_start("Robot Connection URLs")
-    @input
-    @hint("Simulation mode URL (connects to MuJoCo simulation on your Mac)")
-    private simulationUrl: string = "http://localhost:8000"
+    // HARDCODED: Bridge runs on your computer, both simulation and real robot connect through it
+    // The bridge (websocket_bridge.py) forwards commands to the robot at ROBOT_IP:8000 (e.g., 192.168.1.200:8000)
+    private static readonly SIMULATION_URL: string = "http://localhost:8000";
+    private static readonly REAL_ROBOT_URL: string = "http://localhost:8000"; // Bridge forwards to real robot
+    private static readonly START_IN_SIMULATION_MODE: boolean = false; // Start with real robot
 
-    @input
-    @hint("Real robot URL (connects to physical Reachy Mini on network)")
-    private realRobotUrl: string = "http://192.168.1.108:8000"
-
-    @input
-    @hint("Start in simulation mode by default? (if false, starts in real robot mode)")
-    private startInSimulationMode: boolean = true
-    @ui.group_end
+    private get simulationUrl(): string { return ReachyUIController.SIMULATION_URL; }
+    private get realRobotUrl(): string { return ReachyUIController.REAL_ROBOT_URL; }
+    private get startInSimulationMode(): boolean { return ReachyUIController.START_IN_SIMULATION_MODE; }
 
     private uiManager: any = null
     private reachyController: any = null

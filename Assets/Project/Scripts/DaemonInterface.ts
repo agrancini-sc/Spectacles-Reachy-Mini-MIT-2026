@@ -38,8 +38,13 @@ interface PendingRequest {
 export class DaemonInterface extends BaseScriptComponent {
     private static _instance: DaemonInterface | null = null;
 
+    // IMPORTANT: Update this IP to match your computer's IP address on the network
+    // Run: ifconfig | grep "inet " | grep -v 127.0.0.1
+    // Example: "192.168.1.100" - Replace with your actual computer IP
+    private static readonly COMPUTER_IP: string = "192.168.1.100";
+
     // Internal state - WebSocket URL (set via setWebSocketUrl())
-    private wsUrl: string = "ws://localhost:8001/ws";
+    private wsUrl: string = `ws://${DaemonInterface.COMPUTER_IP}:8001/ws`;
     private socket: WebSocket | null = null;
     private isConnected: boolean = false;
     private reconnectEvent: SceneEvent | null = null;
@@ -66,13 +71,20 @@ export class DaemonInterface extends BaseScriptComponent {
     }
 
     /**
+     * Check if DaemonInterface is ready (singleton initialized and connected)
+     */
+    public static isReady(): boolean {
+        const instance = DaemonInterface._instance;
+        return instance !== null && instance.isConnected;
+    }
+
+    /**
      * Set the base URL for the daemon (converts HTTP URL to WebSocket bridge URL)
-     * For simulation: "http://localhost:8000" → "ws://localhost:8001/ws"
-     * For real robot: "http://192.168.1.108:8000" → "ws://192.168.1.108:8001/ws"
+     * Always uses COMPUTER_IP for Spectacles compatibility
      */
     public setBaseUrl(url: string): void {
-        // Convert HTTP URL to WebSocket URL
-        const wsUrl = url.replace("http://", "ws://").replace(":8000", ":8001") + "/ws";
+        // Always use computer IP so Spectacles can connect to the bridge
+        const wsUrl = `ws://${DaemonInterface.COMPUTER_IP}:8001/ws`;
         this.setWebSocketUrl(wsUrl);
     }
 

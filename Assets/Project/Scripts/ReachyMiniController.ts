@@ -1,5 +1,5 @@
 import animate, {CancelFunction} from "SpectaclesInteractionKit.lspkg/Utils/animate"
-import {XYZRPYPose} from "./DaemonInterface"
+import {DaemonInterface, XYZRPYPose} from "./DaemonInterface"
 
 enum RobotState {
     Uninitialized = "Uninitialized",
@@ -257,10 +257,14 @@ export class ReachyMiniController extends BaseScriptComponent {
      * Move robot to neutral/zero position before idle animation
      */
     private async gotoNeutralPosition(): Promise<void> {
-        const daemon = this.daemonInterface as any;
-        
-        if (!daemon.goto) {
-            print(`ReachyMiniController: WARNING - goto method not found on daemon`);
+        if (!DaemonInterface.isReady()) {
+            print(`ReachyMiniController: DaemonInterface not ready yet, skipping neutral position`);
+            return;
+        }
+
+        const daemon = DaemonInterface.getInstance();
+        if (!daemon || !daemon.goto) {
+            print(`ReachyMiniController: WARNING - DaemonInterface not available or goto method not found`);
             return;
         }
         
@@ -294,7 +298,18 @@ export class ReachyMiniController extends BaseScriptComponent {
             return;
         }
 
-        const daemon = this.daemonInterface as any;
+        if (!DaemonInterface.isReady()) {
+            print(`ReachyMiniController: DaemonInterface not ready yet, will retry later`);
+            // Retry after delay
+            this.moveStartTime = getTime();
+            return;
+        }
+
+        const daemon = DaemonInterface.getInstance();
+        if (!daemon) {
+            print(`ReachyMiniController: ERROR - DaemonInterface not available`);
+            return;
+        }
 
         try {
             // Play the move
@@ -305,7 +320,7 @@ export class ReachyMiniController extends BaseScriptComponent {
                 this.lastMoveCheckTime = getTime();
                 this.moveStartTime = getTime();
             } else {
-                print(`ReachyMiniController: ERROR - playRecordedMove method not found! Available methods: ${Object.keys(daemon).join(', ')}`);
+                print(`ReachyMiniController: ERROR - playRecordedMove method not found`);
             }
         } catch (error) {
             print(`ReachyMiniController: EXCEPTION in playRecordedMove: ${error}`);
@@ -328,8 +343,17 @@ export class ReachyMiniController extends BaseScriptComponent {
         }
         this.lastMoveCheckTime = currentTime;
 
-        const daemon = this.daemonInterface as any;
-        
+        // Quick check - don't wait in update loop
+        if (!DaemonInterface.isReady()) {
+            return;
+        }
+
+        const daemon = DaemonInterface.getInstance();
+
+        if (!daemon) {
+            return;
+        }
+
         // Check if move is still running
         try {
             if (daemon.getRunningMoves) {
@@ -364,9 +388,9 @@ export class ReachyMiniController extends BaseScriptComponent {
      */
     private stopAttentive2Loop(): void {
         this.isAttentive2Looping = false;
-        if (this.attentive2MoveUuid && this.daemonInterface) {
-            const daemon = this.daemonInterface as any;
-            if (daemon.stopMove) {
+        if (this.attentive2MoveUuid && this.daemonInterface && DaemonInterface.isReady()) {
+            const daemon = DaemonInterface.getInstance();
+            if (daemon && daemon.stopMove) {
                 daemon.stopMove(this.attentive2MoveUuid).catch((error: any) => {
                     print(`ReachyMiniController: Error stopping ${this.ATTENTIVE2_MOVE_NAME}: ${error}`);
                 });
@@ -429,8 +453,13 @@ export class ReachyMiniController extends BaseScriptComponent {
             return;
         }
 
-        const daemon = this.daemonInterface as any;
-        if (!daemon.setTarget) {
+        // Quick check - don't wait in update loop (called every frame)
+        if (!DaemonInterface.isReady()) {
+            return;
+        }
+
+        const daemon = DaemonInterface.getInstance();
+        if (!daemon || !daemon.setTarget) {
             return;
         }
 
